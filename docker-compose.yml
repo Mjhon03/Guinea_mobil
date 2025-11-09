@@ -1,0 +1,141 @@
+# Definimos los servicios que componen el entorno de desarrollo.
+services:
+  # Servicio principal que ejecuta la API escrita en Go.
+  app:
+    # Indicamos que la imagen se construye usando el Dockerfile del repositorio.
+    build:
+      # Definimos la ruta de contexto para la construcción de la imagen.
+      context: .
+      # Especificamos el Dockerfile que describe la imagen a construir.
+      dockerfile: Dockerfile
+    # Asignamos un nombre al contenedor para facilitar su identificación.
+    container_name: backend-init-app
+    # Publicamos el puerto HTTP del servicio para acceso desde la máquina host.
+    ports:
+      # Mapeamos el puerto 8080 del host al 8080 interno de Fiber.
+      - "8080:8080"
+    # Declaramos las variables de entorno necesarias para la aplicación.
+    environment:
+      # Configuramos el ambiente de ejecución.
+      APP_ENV: development
+      # Definimos el nombre de la aplicación.
+      APP_NAME: hexagonal-backend
+      # Establecemos la versión de la aplicación.
+      APP_VERSION: "0.1.0"
+      # Definimos el tenant por defecto usado por el middleware.
+      APP_DEFAULT_TENANT: public
+      # Configuramos el nivel de logs estructurados.
+      APP_LOG_LEVEL: info
+      # Seleccionamos el formato de salida del logger.
+      APP_LOG_FORMAT: json
+      # Indicamos la IP de escucha del servidor HTTP.
+      HTTP_HOST: 0.0.0.0
+      # Indicamos el puerto interno de escucha del servidor HTTP.
+      HTTP_PORT: 8080
+      # Definimos la URL completa de conexión a PostgreSQL.
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/hexagonal?sslmode=disable
+      # Exponemos el host de la base de datos para el entrypoint.
+      DATABASE_HOST: postgres
+      # Exponemos el puerto de la base de datos para el entrypoint.
+      DATABASE_PORT: 5432
+      # Exponemos el nombre de la base de datos para el entrypoint.
+      DATABASE_NAME: hexagonal
+      # Exponemos el usuario de la base de datos para el entrypoint.
+      DATABASE_USER: postgres
+      # Exponemos la contraseña de la base de datos para el entrypoint.
+      DATABASE_PASSWORD: postgres
+      # Definimos la URL de conexión a RabbitMQ.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      # Definimos el exchange utilizado para eventos.
+      RABBITMQ_EXCHANGE: app.exchange
+      # Definimos la cola usada para comandos.
+      RABBITMQ_COMMAND_QUEUE: commands.users
+      # Definimos la cola usada para eventos.
+      RABBITMQ_EVENT_QUEUE: events.users
+      # Controlamos el número de requests por minuto.
+      RATE_LIMIT_REQUESTS_PER_MINUTE: 60
+      # Controlamos el tamaño del burst permitido en el rate limiter.
+      RATE_LIMIT_BURST: 20
+      # Indicamos el origen de los feature flags.
+      FEATURE_FLAG_SOURCE: env
+      # Activamos la generación de request IDs en el middleware.
+      TRACING_ENABLED: "true"
+    # Declaramos las dependencias de servicios para iniciar en orden.
+    depends_on:
+      # Aseguramos que PostgreSQL esté declarado antes de levantar la app.
+      postgres:
+        # Indicamos que depende del estado saludable de la base de datos.
+        condition: service_healthy
+      # Aseguramos que RabbitMQ se inicie antes de la aplicación.
+      rabbitmq:
+        # Marcamos la dependencia sin necesidad de healthcheck.
+        condition: service_started
+    # Compartimos la red interna entre los servicios declarados.
+    networks:
+      # Asociamos el servicio a la red de backend.
+      - backend
+
+  # Servicio de base de datos PostgreSQL para la capa de persistencia.
+  postgres:
+    # Utilizamos la imagen oficial de PostgreSQL.
+    image: postgres:16
+    # Asignamos un nombre de contenedor explícito.
+    container_name: backend-init-postgres
+    # Exponemos el puerto de PostgreSQL para herramientas externas.
+    ports:
+      # Mapeamos el puerto 5432 para acceder desde la máquina host.
+      - "5432:5432"
+    # Establecemos las variables de entorno requeridas por PostgreSQL.
+    environment:
+      # Definimos la contraseña del superusuario.
+      POSTGRES_PASSWORD: postgres
+      # Definimos el usuario principal de la base de datos.
+      POSTGRES_USER: postgres
+      # Definimos la base de datos por defecto a crear.
+      POSTGRES_DB: hexagonal
+    # Persistimos los datos de PostgreSQL entre reinicios.
+    volumes:
+      # Montamos un volumen local para los datos oficiales de PostgreSQL.
+      - postgres-data:/var/lib/postgresql/data
+    # Declaramos que el servicio comparte la red interna.
+    networks:
+      # Asociamos el servicio a la red de backend.
+      - backend
+    # Configuramos un healthcheck sencillo basado en pg_isready.
+    healthcheck:
+      # Definimos el comando que validará la disponibilidad.
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hexagonal"]
+      # Establecemos el intervalo entre chequeos consecutivos.
+      interval: 5s
+      # Definimos el tiempo máximo para que el comando responda.
+      timeout: 5s
+      # Indicamos la cantidad de fallos consecutivos antes de marcar unhealthy.
+      retries: 5
+
+  # Servicio de mensajería RabbitMQ requerido por la arquitectura CQRS.
+  rabbitmq:
+    # Utilizamos la imagen oficial de RabbitMQ con panel de administración.
+    image: rabbitmq:3.13-management
+    # Asignamos un nombre explícito al contenedor de RabbitMQ.
+    container_name: backend-init-rabbitmq
+    # Exponemos los puertos necesarios para AMQP y el dashboard.
+    ports:
+      # Puerto estándar para conexiones AMQP.
+      - "5672:5672"
+      # Puerto para el panel de administración HTTP.
+      - "15672:15672"
+    # Declaramos la red compartida utilizada por los servicios.
+    networks:
+      # Asociamos RabbitMQ a la red de backend.
+      - backend
+
+# Definimos los volúmenes persistentes utilizados por la composición.
+volumes:
+  # Volumen que almacena los datos de PostgreSQL.
+  postgres-data:
+
+# Declaramos la red virtual compartida entre los servicios.
+networks:
+  # Red principal que une aplicación, PostgreSQL y RabbitMQ.
+  backend:
+
