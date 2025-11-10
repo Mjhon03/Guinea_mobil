@@ -23,7 +23,7 @@
   Aplica todas las migraciones pendientes a la base de datos indicada por `DATABASE_URL`.
 - `make migrate-down`  
   Revierte la última migración aplicada (útil para inspeccionar cambios recientes).
-- `psql postgresql://postgres:postgres@localhost:5432/hexagonal`  
+- `psql postgresql://postgres:postgres@localhost:5432/`  
   Abre una consola de PostgreSQL para comprobar datos de manera manual.
 
 ## DX y utilitarios

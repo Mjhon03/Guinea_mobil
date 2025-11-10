@@ -102,7 +102,6 @@ func MustLoad() *Config {
 func loadConfig() error {
 	_ = gotenv.OverLoad(".env")
 
-	viper.SetEnvPrefix("APP")
 	viper.AutomaticEnv()
 
 	setDefaults()
